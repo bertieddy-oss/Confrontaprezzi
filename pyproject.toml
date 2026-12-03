@@ -1,0 +1,38 @@
+[project]
+name = "confrontaprezzi"
+version = "1.0.0"
+description = "Confronta il prezzo di un prodotto su tutti gli store, con storico, classifica e articoli simili"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Edoardo" }]
+dependencies = [
+    "flet>=1.1.2",
+    "flet-charts>=1.1.2",
+    "certifi",
+]
+
+[dependency-groups]
+dev = [
+    "flet-cli>=1.1.2",
+    "flet-desktop>=1.1.2",
+    "flet-web>=1.1.2",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.flet]
+org = "it.edoardo"
+product = "ConfrontaPrezzi"
+company = "Edoardo"
+copyright = "Copyright (C) 2026 Edoardo"
+icon_background = "#0f1216"
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.android]
+# APK separati per architettura: file più leggeri (scegli quello arm64 per i telefoni moderni)
+split_per_abi = true

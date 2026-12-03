@@ -1,0 +1,72 @@
+name: Compila APK Android
+
+# Parte da solo a ogni push su main, oppure a mano dalla scheda "Actions" → "Run workflow".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # serve per pubblicare l'APK nella pagina "Releases"
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v4
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Java 17 (richiesto da Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Test della logica
+        run: |
+          pip install pytest certifi
+          python -m pytest -q tests
+
+      - name: Installa Flet
+        run: pip install "flet-cli>=1.1.2" "flet>=1.1.2" "flet-charts>=1.1.2"
+
+      - name: Compila l'APK
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        run: >
+          flet build apk
+          --yes
+          --log-format github
+          --build-number ${{ github.run_number }}
+          --build-version 1.0.${{ github.run_number }}
+
+      - name: Elenco APK prodotti
+        run: ls -la build/apk
+
+      - name: Salva l'APK tra gli artefatti della build
+        uses: actions/upload-artifact@v4
+        with:
+          name: confrontaprezzi-apk
+          path: build/apk/*.apk
+
+      - name: Pubblica nella pagina Releases (download diretto dal telefono)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: ConfrontaPrezzi 1.0.${{ github.run_number }}
+          body: |
+            APK pronto da installare.
+            Per i telefoni moderni scarica il file che contiene **arm64-v8a**.
+          files: build/apk/*.apk
