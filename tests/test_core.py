@@ -6,7 +6,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from core import price, ranking, similar  # noqa: E402
+from core import price, ranking, relevance, similar  # noqa: E402
 from core.service import PriceService  # noqa: E402
 from core.store import Store  # noqa: E402
 
@@ -61,6 +61,29 @@ def test_service_demo_and_history():
         assert len(store.series("test", 6)) == 8
         store.set("serpapi_key", "abc")
         assert not svc.is_demo
+
+
+def test_relevance_monitor():
+    q = 'monitor oled 2k 27" 240hz'
+    ok = [
+        'LG UltraGear Monitor Gaming OLED 27" QHD 2560x1440 240Hz',
+        "MSI MAG 271QPX QD-OLED 26,5 pollici WQHD 240 Hz",
+        "Monitor 27'' OLED 1440p 240hz",
+    ]
+    ko = [
+        "Samsung Odyssey OLED G6 27 pollici 1440p 360Hz",  # Hz diversi
+        "ASUS Monitor 27 IPS Full HD 240 Hz",              # non OLED, FHD
+        "Monitor OLED 32 pollici 4K 240Hz",                # 32" e 4K
+        "Supporto monitor 27 pollici",                     # accessorio
+    ]
+    assert all(relevance.score(t, q) >= 0.75 for t in ok)
+    assert all(relevance.score(t, q) < 0.75 for t in ko)
+
+
+def test_relevance_filter_relaxes_when_few():
+    offers = [{"title": "Monitor OLED 27 pollici QHD", "price": 500, "store": "A"}]
+    kept, dropped, mode = relevance.filter_offers(offers, 'monitor oled 2k 27" 240hz')
+    assert mode == "allargato" and len(kept) == 1
 
 
 if __name__ == "__main__":

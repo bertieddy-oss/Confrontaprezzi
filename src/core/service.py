@@ -1,6 +1,6 @@
 """Mette insieme fonti, classifica, storico e articoli simili."""
 
-from . import demo, ranking, similar, sources
+from . import demo, ranking, relevance, similar, sources
 from .store import Store, normalize
 
 
@@ -47,13 +47,18 @@ class PriceService:
                 offers += self.store.cached("eb|" + normalize(query), lambda: ebay.search(query))
             except Exception as e:
                 warnings.append(f"eBay non disponibile: {e}")
-        self.store.record(query, ranking.build(offers))
+        kept, _, _ = relevance.filter_offers(offers, query)
+        self.store.record(query, ranking.build(kept))
         return offers
 
-    def search(self, query: str) -> dict:
+    def search(self, query: str, strict: bool = True) -> dict:
         warnings: list[str] = []
         offers = self.collect(query, warnings)
-        rank = ranking.build(offers)
+        if strict:
+            kept, dropped, mode = relevance.filter_offers(offers, query)
+        else:
+            kept, dropped, mode = offers, 0, "off"
+        rank = ranking.build(kept)
         months = self.months
 
         amazon = None
@@ -87,6 +92,7 @@ class PriceService:
             "query": query,
             "demo": self.is_demo,
             "warnings": warnings,
+            "filter": {"mode": mode, "kept": len(kept), "dropped": dropped, "total": len(offers)},
             "summary": summary,
             "ranking": rank,
             "history": {"months": months, "amazon": amazon, "stores": local},
@@ -94,7 +100,7 @@ class PriceService:
 
     def similar(self, query: str, tolerance: float = 0.25) -> dict:
         main = demo.offers(query) if self.is_demo else self._shopping(query)
-        rank = ranking.build(main)
+        rank = ranking.build(relevance.filter_offers(main, query)[0])
         if not rank:
             return {"query": query, "items": []}
         best = min(rank, key=lambda o: o["total"])

@@ -2,6 +2,8 @@
 
 import re
 
+from . import relevance
+
 STOP = {"di", "da", "il", "la", "lo", "le", "gli", "con", "per", "e", "in", "the", "and", "with", "for"}
 COLORS = {
     "nero", "nera", "bianco", "bianca", "grigio", "grigia", "blu", "rosso", "rossa", "verde", "oro",
@@ -10,13 +12,8 @@ COLORS = {
 
 
 def tokens(text: str) -> list[str]:
-    text = re.sub(r"[^\w\s]", " ", (text or "").lower())
-    seen, out = set(), []
-    for t in text.split():
-        if t not in STOP and t not in seen:
-            seen.add(t)
-            out.append(t)
-    return out
+    # stessa normalizzazione del filtro di pertinenza (2K = QHD, 27" = 27 pollici, …)
+    return relevance.tokens(text)
 
 
 def broaden(query: str) -> str:

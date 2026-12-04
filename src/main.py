@@ -87,6 +87,14 @@ class App:
         self.chart_box = ft.Container(height=260)
         self.legend = ft.Row(wrap=True, spacing=12, run_spacing=4)
         self.ranking = ft.Column(spacing=0)
+        self.filter_note = ft.Text(size=12, color=T.MUTED)
+        self.strict = ft.Switch(
+            label="Solo prodotti con tutte le caratteristiche cercate",
+            value=True,
+            active_color=T.ACCENT,
+            label_text_style=ft.TextStyle(size=13, color=T.TEXT),
+            on_change=self.on_strict,
+        )
 
         self.tolerance = ft.SegmentedButton(
             segments=[ft.Segment("10", label="±10%"), ft.Segment("25", label="±25%"), ft.Segment("40", label="±40%")],
@@ -105,6 +113,8 @@ class App:
                 T.card(
                     T.title("Classifica di convenienza"),
                     T.muted("Punteggio: 70% prezzo totale, 20% valutazione, 10% n. recensioni"),
+                    self.strict,
+                    self.filter_note,
                     self.ranking,
                 ),
                 T.card(
@@ -170,7 +180,7 @@ class App:
         self.set_status(f'Cerco "{q}" su tutti gli store…', loading=True)
         self.page.update()
         try:
-            data = await asyncio.to_thread(self.service.search, q)
+            data = await asyncio.to_thread(self.service.search, q, self.strict.value)
             if not data["ranking"]:
                 self.set_status("Nessuna offerta trovata. Prova con marca + modello.", error=True)
                 return
@@ -199,9 +209,34 @@ class App:
             self.stat("Risparmio max", T.eur(s["saving"]), "tra peggiore e migliore", T.GOOD),
         ]
         self.render_chart(data["history"], s)
+        self.render_filter(data["filter"])
         self.ranking.controls = [self.rank_row(o) for o in data["ranking"]]
         self.reset_similar()
         self.results.visible = True
+
+    def render_filter(self, f: dict):
+        mode = f["mode"]
+        if mode == "esatto":
+            text, color = f"{f['kept']} offerte su {f['total']} corrispondono alla ricerca", T.MUTED
+            if f["dropped"]:
+                text += f" · {f['dropped']} scartate perché diverse (altra risoluzione, dimensione, Hz…)"
+        elif mode == "allargato":
+            text, color = (
+                f"Poche offerte identiche: mostrate anche quelle che corrispondono solo in parte ({f['kept']} su {f['total']}). "
+                "Controlla le caratteristiche nel titolo.",
+                T.ACCENT,
+            )
+        elif mode == "tutto":
+            text, color = "Nessuna offerta corrisponde davvero: mostrati tutti i risultati di Google Shopping.", T.ACCENT
+        else:
+            text, color = f"Filtro disattivato: mostrati tutti i {f['total']} risultati.", T.MUTED
+        self.filter_note.value = text
+        self.filter_note.color = color
+
+    async def on_strict(self, e):
+        # le ricerche sono in cache: cambiare filtro non consuma ricerche SerpAPI
+        if self.query:
+            await self.search(self.query)
 
     def stat(self, label: str, value: str, sub: str, color: str = T.TEXT) -> ft.Container:
         c = T.card(
